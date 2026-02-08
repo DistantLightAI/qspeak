@@ -84,7 +84,7 @@ windows = { version = "0.56", features = ["Devices_Enumeration", "Win32_UI_Shell
 cpal = "0.15.2"
 
 [target.'cfg(all(target_os = "linux", not(target_arch = "arm")))'.dependencies]
-whisper-rs = { version = "0.13.0", features = ["vulkan"] }
+whisper-rs = { version = "0.13.0", features = [] }
 cpal = { version = "0.15.2", features = [] }
 
 [target.'cfg(all(target_os = "linux", target_arch = "arm"))'.dependencies]
@@ -115,3 +115,4 @@ opt-level = 3
 [profile.release]
 incremental = true
 debug = 1
+strip = false

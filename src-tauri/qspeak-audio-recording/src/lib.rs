@@ -43,25 +43,30 @@ fn ensure_ffmpeg_available() -> Result<(), String> {
 }
 
 #[allow(unused_variables)]
-pub fn get_device_by_name_or_default(device_name: Option<String>) -> cpal::Device {
+pub fn get_device_by_name_or_default(device_name: Option<String>) -> Result<cpal::Device, Box<dyn std::error::Error>> {
     let host = cpal::default_host();
     #[cfg(target_os = "macos")]
     return host
         .default_input_device()
-        .expect("Failed to get default input device");
+        .ok_or_else(|| "Failed to get default input device".into());
     #[cfg(not(target_os = "macos"))]
     match device_name {
-        Some(device_name) => host
-            .input_devices()
-            .expect("Failed to get input devices")
-            .find(|device| device.name().unwrap_or_default().to_string() == device_name)
-            .unwrap_or_else(|| {
-                host.default_input_device()
-                    .expect("Failed to get default input device")
-            }),
+        Some(device_name) => {
+            let mut devices = host.input_devices()
+                .map_err(|e| Box::new(e) as Box<dyn std::error::Error>)?;
+
+            let found_device = devices
+                .find(|device| device.name().unwrap_or_default().to_string() == device_name);
+
+            match found_device {
+                Some(device) => Ok(device),
+                None => host.default_input_device()
+                    .ok_or_else(|| "Failed to get default input device".into()),
+            }
+        }
         None => host
             .default_input_device()
-            .expect("Failed to get default input device"),
+            .ok_or_else(|| "Failed to get default input device".into()),
     }
 }
 
@@ -86,7 +91,7 @@ pub fn build_stream(
 ) -> Result<cpal::Stream, Box<dyn std::error::Error>> {
     let config: SupportedStreamConfig = device
         .default_input_config()
-        .expect("Failed to get default input config")
+        .map_err(|e| Box::new(e) as Box<dyn std::error::Error>)?
         .into();
     let sample_format = config.sample_format();
     let original_sample_rate = config.sample_rate().0;

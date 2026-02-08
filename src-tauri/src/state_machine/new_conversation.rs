@@ -811,19 +811,26 @@ fn start_recording(app_handle: &AppHandle) -> Result<(), Box<dyn std::error::Err
                         // Store the input file path
                         current_input_file = Some(file_path.clone());
 
-                        let input_device = qspeak_audio_recording::get_device_by_name_or_default(
+                        let input_device = match qspeak_audio_recording::get_device_by_name_or_default(
                             input_device_name,
-                        );
+                        ) {
+                            Ok(device) => device,
+                            Err(e) => {
+                                log::error!("Failed to get audio input device: {}. The app will continue without audio recording.", e);
+                                continue;
+                            }
+                        };
 
                         // Start input recording
-                        build_wav_writer(&file_path)
+                        match build_wav_writer(&file_path)
                             .and_then(|wav_writer| {
                                 qspeak_audio_recording::build_stream(
                                     &input_device,
                                     &wav_writer,
                                     |data| {
-                                        Processor::process_audio_data(data)
-                                            .expect("Failed to process audio data");
+                                        if let Err(e) = Processor::process_audio_data(data) {
+                                            log::error!("Failed to process audio data: {}", e);
+                                        }
                                     },
                                     |err| {
                                         log::error!(
@@ -839,10 +846,15 @@ fn start_recording(app_handle: &AppHandle) -> Result<(), Box<dyn std::error::Err
                                     .map_err(|e| Box::new(e) as Box<dyn std::error::Error>)
                                     .map(|_| stream)
                             })
-                            .map(|stream| {
+                        {
+                            Ok(stream) => {
                                 stream_option = Some(stream);
-                            })
-                            .expect("Failed to record input audio");
+                                log::info!("Successfully started input audio recording");
+                            }
+                            Err(e) => {
+                                log::error!("Failed to start input audio recording: {}. The app will continue without audio recording.", e);
+                            }
+                        }
 
                         // Start output recording if output device is specified
                         if record_output_audio {
@@ -865,8 +877,9 @@ fn start_recording(app_handle: &AppHandle) -> Result<(), Box<dyn std::error::Err
                                     match qspeak_audio_recording::build_system_output_stream(
                                         &output_wav_writer,
                                         |data| {
-                                            Processor::process_audio_data(data)
-                                                .expect("Failed to process audio data");
+                                            if let Err(e) = Processor::process_audio_data(data) {
+                                                log::error!("Failed to process audio data: {}", e);
+                                            }
                                         },
                                     ) {
                                         Ok(mut ruhear) => {

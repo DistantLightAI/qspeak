@@ -17,9 +17,9 @@
     }
   },
   "bundle": {
-    "createUpdaterArtifacts": true,
+    "createUpdaterArtifacts": false,
     "active": true,
-    "targets": "all",
+    "targets": "deb",
     "icon": [
       "icons/white/Favicons/favicon-32x32.png",
       "icons/white/Favicons/favicon-64x64.png",
